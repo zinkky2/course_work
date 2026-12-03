@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ЛюменМед — Центр лазерной медицины{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-lasermed">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">
+                <i class="bi bi-stars text-info"></i> ЛюменМед
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('procedures') }}"><i class="bi bi-grid"></i> Процедуры и цены</a>
+                    </li>
+                    {% if current_user.is_authenticated %}
+                        {% if current_user.role in ('client', 'owner') %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('book') }}"><i class="bi bi-calculator"></i> Калькулятор и запись</a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('appointments') }}"><i class="bi bi-calendar2-check"></i> Приёмы</a>
+                        </li>
+                        {% if current_user.role != 'admin' %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('photo_archive') }}"><i class="bi bi-images"></i> Фото до/после</a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('doc_archive') }}"><i class="bi bi-folder-lock"></i> Архив документов</a>
+                        </li>
+                    {% endif %}
+                </ul>
+                <ul class="navbar-nav ms-auto align-items-center">
+                    {% if current_user.is_authenticated %}
+                        {% if current_session and current_user.role != 'owner' %}
+                        <li class="nav-item">
+                            <span class="badge bg-dark border border-info text-light py-2 px-3 me-2" id="session-badge"
+                                  title="Токен: {{ current_session.token[:12] }}... (TTL 5 мин)">
+                                <i class="bi bi-clock-history text-info"></i> Токен: <span id="session-timer">{{ current_session.remaining_seconds }}</span>
+                            </span>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <span class="nav-link text-light small">
+                                {{ current_user.email }}
+                                <span class="badge {% if current_user.role == 'owner' %}bg-warning text-dark{% elif current_user.role == 'admin' %}bg-danger{% elif current_user.role == 'worker' %}bg-info text-dark{% else %}bg-light text-dark{% endif %} ms-1">
+                                    {{ current_user.role }}
+                                </span>
+                            </span>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('profile') }}"><i class="bi bi-person-circle"></i> Профиль</a>
+                        </li>
+                        {% if current_user.role in ('admin', 'owner') %}
+                        <li class="nav-item">
+                            <a class="nav-link text-warning fw-semibold" href="{{ url_for('admin_panel') }}">
+                                <i class="bi bi-shield-lock"></i> {% if current_user.role == 'owner' %}Владелец{% else %}Админ{% endif %}
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item ms-2">
+                            <a class="btn btn-outline-light btn-sm" href="{{ url_for('logout') }}">Выйти</a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('login') }}">Войти</a>
+                        </li>
+                        <li class="nav-item ms-2">
+                            <a class="btn btn-light text-dark btn-sm fw-semibold" href="{{ url_for('register') }}">Регистрация</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <main class="container my-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer-lasermed text-center py-3 mt-5">
+        <div class="container">
+            <p class="text-muted mb-0">&copy; 2026 Центр лазерной медицины «ЛюменМед». Курсовая работа по ТиМП.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var timerEl = document.getElementById("session-timer");
+        if (!timerEl) return;
+        var seconds = parseInt(timerEl.textContent, 10);
+        function updateTimer() {
+            if (isNaN(seconds) || seconds <= 0) {
+                timerEl.textContent = "0:00 (Истёк)";
+                var badge = document.getElementById("session-badge");
+                if (badge) {
+                    badge.className = "badge bg-danger text-light py-2 px-3 me-2";
+                }
+                return;
+            }
+            var mins = Math.floor(seconds / 60);
+            var secs = seconds % 60;
+            timerEl.textContent = mins + ":" + (secs < 10 ? "0" : "") + secs;
+            seconds--;
+            setTimeout(updateTimer, 1000);
+        }
+        updateTimer();
+    });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

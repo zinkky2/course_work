@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Регистрация — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card card-lasermed p-4">
+            <h4 class="fw-bold mb-2">Регистрация пациента</h4>
+            <p class="small text-muted mb-3">ФИО и номер телефона автоматически шифруются алгоритмом Fernet при сохранении.</p>
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.full_name.label(class="form-label") }}
+                    {{ form.full_name(class="form-control", placeholder="Иванов Иван Иванович") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.email.label(class="form-label") }}
+                    {{ form.email(class="form-control", placeholder="patient@example.ru") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.phone.label(class="form-label") }}
+                    {{ form.phone(class="form-control", placeholder="+79990001122") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.password.label(class="form-label") }}
+                    {{ form.password(class="form-control") }}
+                </div>
+                {{ form.submit(class="btn btn-teal w-100") }}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

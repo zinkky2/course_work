@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Защищённый архив фото «до/после» — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-images text-primary"></i> Защищённый архив фото «до/после»</h3>
+        <p class="text-muted small mb-0">
+            Графические ПДн хранятся зашифрованными (Fernet) без EXIF-метаданных и выдаются с динамическим водяным знаком и аудитом просмотра.
+        </p>
+    </div>
+</div>
+
+{% if current_user.role in ('worker', 'owner') %}
+<div class="card card-lasermed p-4 mb-4">
+    <h5 class="fw-bold mb-3">Загрузить клиническую пару фото «до/после»</h5>
+    <form method="POST" enctype="multipart/form-data">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+            <div class="col-md-6">
+                {{ form.appointment_id.label(class="form-label") }}
+                {{ form.appointment_id(class="form-select") }}
+            </div>
+            <div class="col-md-6">
+                {{ form.title.label(class="form-label") }}
+                {{ form.title(class="form-control", placeholder="Например: Лазерная шлифовка зоны щёк") }}
+            </div>
+            <div class="col-md-6">
+                {{ form.before_photo.label(class="form-label") }}
+                {{ form.before_photo(class="form-control") }}
+            </div>
+            <div class="col-md-6">
+                {{ form.after_photo.label(class="form-label") }}
+                {{ form.after_photo(class="form-control") }}
+            </div>
+            <div class="col-12">
+                {{ form.clinical_notes.label(class="form-label") }}
+                {{ form.clinical_notes(class="form-control", rows="2", placeholder="Параметры лазера (шифруются Fernet в БД)") }}
+            </div>
+            <div class="col-md-6 d-flex align-items-center">
+                <div class="form-check">
+                    {{ form.is_public_portfolio(class="form-check-input") }}
+                    {{ form.is_public_portfolio.label(class="form-check-label") }}
+                </div>
+            </div>
+            <div class="col-md-6">
+                {{ form.public_caption(class="form-control", placeholder="Обезличенная подпись для витрины (без ФИО)") }}
+            </div>
+        </div>
+        <div class="mt-3">
+            {{ form.submit(class="btn btn-teal") }}
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    {% for p in pairs %}
+    <div class="col-md-6">
+        <div class="card card-lasermed p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <h6 class="fw-bold mb-0">{{ p.title }}</h6>
+                    <small class="text-muted">
+                        Запись #{{ p.appointment_id }} • Пациент: {{ p.patient.full_name }} • Врач: {{ p.doctor.full_name }}
+                    </small>
+                </div>
+                <span class="badge badge-security">EXIF удалён • Fernet</span>
+            </div>
+            {% if p.appointment and p.appointment.clinical_notes %}
+            <p class="small bg-light p-2 rounded border mb-2">
+                <i class="bi bi-file-earmark-medical"></i> <strong>Протокол:</strong> {{ p.appointment.clinical_notes }}
+            </p>
+            {% endif %}
+            <div class="row g-2">
+                <div class="col-6">
+                    <span class="badge bg-secondary mb-1">ДО</span>
+                    <img src="{{ url_for('serve_clinical_photo', pair_id=p.id, side='before') }}" class="photo-protected" alt="Фото до">
+                </div>
+                <div class="col-6">
+                    <span class="badge bg-success mb-1">ПОСЛЕ</span>
+                    <img src="{{ url_for('serve_clinical_photo', pair_id=p.id, side='after') }}" class="photo-protected" alt="Фото после">
+                </div>
+            </div>
+            <div class="mt-2 small text-muted">
+                SHA-256 (До): <code>{{ p.before_sha256[:16] }}...</code> |
+                {% if p.is_public_portfolio %}
+                <span class="text-success">Обезличенный показ разрешён</span>
+                {% else %}
+                <span>Строго конфиденциально</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="alert alert-secondary">В вашем защищённом архиве пока нет фотографий.</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
