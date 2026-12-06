@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import hashlib
+import threading
 from flask_login import UserMixin
+from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash, check_password_hash
 from extensions import db
 from encryption import (
@@ -385,6 +387,9 @@ class UserSession(db.Model):
         return f"{mins} мин {secs:02d} сек"
 
 
+_audit_lock = threading.Lock()
+
+
 class AuditLog(db.Model):
     """
     Неизменяемый журнал аудита безопасности с цепочкой хешей (Hash Chaining).
@@ -411,25 +416,31 @@ class AuditLog(db.Model):
 
     @classmethod
     def log_event(cls, user_id, action: str, details: str, ip_address: str = None, user_agent: str = None, commit: bool = True):
-        last = cls.query.order_by(cls.id.desc()).first()
-        prev_hash = last.curr_hash if last else '0' * 64
-        now = utc_now()
-        ts_iso = now.isoformat(timespec='microseconds')
-        curr_hash = cls.compute_hash(prev_hash, user_id, action, details, ip_address, ts_iso)
-        entry = cls(
-            user_id=user_id,
-            action=action,
-            details=details,
-            ip_address=ip_address,
-            user_agent=user_agent[:255] if user_agent else None,
-            prev_hash=prev_hash,
-            curr_hash=curr_hash,
-            created_at=now,
-        )
-        db.session.add(entry)
-        if commit:
-            db.session.commit()
-        return entry
+        """
+        Потокобезопасная запись в журнал аудита с цепочкой хешей.
+        Отдельная сессия и блокировка _audit_lock исключают гонку потоков
+        при параллельной загрузке нескольких защищённых фотографий браузером.
+        """
+        with _audit_lock:
+            with Session(db.engine) as audit_sess:
+                last = audit_sess.query(cls).order_by(cls.id.desc()).first()
+                prev_hash = last.curr_hash if last else '0' * 64
+                now = utc_now()
+                ts_iso = now.isoformat(timespec='microseconds')
+                curr_hash = cls.compute_hash(prev_hash, user_id, action, details, ip_address, ts_iso)
+                entry = cls(
+                    user_id=user_id,
+                    action=action,
+                    details=details,
+                    ip_address=ip_address,
+                    user_agent=user_agent[:255] if user_agent else None,
+                    prev_hash=prev_hash,
+                    curr_hash=curr_hash,
+                    created_at=now,
+                )
+                audit_sess.add(entry)
+                audit_sess.commit()
+                return entry
 
     @classmethod
     def verify_chain(cls) -> tuple[bool, int, str]:

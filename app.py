@@ -254,15 +254,14 @@ def validate_session():
 
         if user_sess.is_expired():
             user_sess.is_active = False
+            db.session.commit()
             AuditLog.log_event(
                 current_user.id,
                 'SESSION_EXPIRED',
                 f"Истек 5-минутный токен сессии для {current_user.email}",
                 client_ip(),
                 client_ua(),
-                commit=False,
             )
-            db.session.commit()
             logout_user()
             session.pop('auth_token', None)
             flash('Срок действия токена авторизации (5 минут) истёк. Пожалуйста, войдите снова.', 'info')
@@ -367,9 +366,8 @@ def register():
         )
         user.set_password(form.password.data)
         db.session.add(user)
-        db.session.flush()
-        AuditLog.log_event(user.id, 'USER_REGISTERED', f"Регистрация пациента {email}", client_ip(), client_ua(), commit=False)
         db.session.commit()
+        AuditLog.log_event(user.id, 'USER_REGISTERED', f"Регистрация пациента {email}", client_ip(), client_ua())
         flash('Регистрация успешна! Войдите в систему.', 'success')
         return redirect(url_for('login'))
     return render_template('register.html', form=form)
@@ -410,8 +408,8 @@ def login():
                 user_agent=client_ua(),
             )
             db.session.add(user_sess)
-            AuditLog.log_event(user.id, 'LOGIN_SUCCESS', f"Вход {user.email} (роль {user.role}), токен на 5 мин", client_ip(), client_ua(), commit=False)
             db.session.commit()
+            AuditLog.log_event(user.id, 'LOGIN_SUCCESS', f"Вход {user.email} (роль {user.role}), токен на 5 мин", client_ip(), client_ua())
             session['auth_token'] = token
             flash('Авторизация успешна! Сессия активна на 5 минут.', 'success')
             return redirect(url_for('index'))
@@ -427,8 +425,8 @@ def logout():
         token = session.get('auth_token')
         if token:
             UserSession.query.filter_by(token=token).update({'is_active': False})
-        AuditLog.log_event(current_user.id, 'LOGOUT', f"Выход пользователя {current_user.email}", client_ip(), client_ua(), commit=False)
         db.session.commit()
+        AuditLog.log_event(current_user.id, 'LOGOUT', f"Выход пользователя {current_user.email}", client_ip(), client_ua())
     logout_user()
     session.pop('auth_token', None)
     flash('Вы вышли из системы.', 'info')
@@ -530,16 +528,14 @@ def book():
             status='scheduled',
         )
         db.session.add(appt)
-        db.session.flush()
+        db.session.commit()
         AuditLog.log_event(
             current_user.id,
             'APPOINTMENT_CREATED',
             f"Запись #{appt.id}: {proc.name}, зона {zone.name} x{appt.zones_count}, курс {appt.sessions_count}, сумма {server_price:.2f} ₽",
             client_ip(),
             client_ua(),
-            commit=False,
         )
-        db.session.commit()
         flash(f'Запись #{appt.id} создана! Итоговая стоимость по серверу: {server_price:.2f} ₽.', 'success')
         return redirect(url_for('payment', appointment_id=appt.id))
 
@@ -579,8 +575,8 @@ def complete_appointment(appointment_id):
     if current_user.role not in ('worker', 'owner'):
         abort(403)
     appt.status = 'completed'
-    AuditLog.log_event(current_user.id, 'APPOINTMENT_COMPLETED', f"Приём #{appt.id} завершён", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'APPOINTMENT_COMPLETED', f"Приём #{appt.id} завершён", client_ip(), client_ua())
     flash(f'Приём #{appt.id} переведён в статус «Завершён».', 'success')
     return redirect(url_for('appointments'))
 
@@ -635,15 +631,14 @@ def payment(appointment_id):
         pay.transaction_ref = tx_id
         pay.sign()
         db.session.add(pay)
+        db.session.commit()
         AuditLog.log_event(
             current_user.id,
             'PAYMENT_COMPLETED',
             f"Оплата записи #{appt.id} на сумму {expected_amount:.2f} ₽ (HMAC подписана)",
             client_ip(),
             client_ua(),
-            commit=False,
         )
-        db.session.commit()
         flash(f'Оплата прошла успешно! Сумма: {expected_amount:.2f} ₽, транзакция {tx_id}.', 'success')
         return redirect(url_for('appointments'))
 
@@ -728,16 +723,14 @@ def photo_archive():
                 public_caption=clean_text(form.public_caption.data) if form.is_public_portfolio.data else None,
             )
             db.session.add(pair)
-            db.session.flush()
+            db.session.commit()
             AuditLog.log_event(
                 current_user.id,
                 'PHOTO_PAIR_UPLOADED',
                 f"Загружена и зашифрована пара фото #{pair.id} (EXIF удалён, SHA256 зафиксирован) для приёма #{appt.id}",
                 client_ip(),
                 client_ua(),
-                commit=False,
             )
-            db.session.commit()
             flash('Фотографии «до/после» очищены от EXIF-метаданных, зашифрованы Fernet и сохранены в защищённый архив.', 'success')
             return redirect(url_for('photo_archive'))
 
@@ -906,16 +899,14 @@ def doc_archive():
             )
             doc.sign()
             db.session.add(doc)
-            db.session.flush()
+            db.session.commit()
             AuditLog.log_event(
                 current_user.id,
                 'DOC_UPLOADED',
                 f"Загружен документ #{doc.id} ({cat}): '{doc.title}', SHA256={file_sha[:12]}...",
                 client_ip(),
                 client_ua(),
-                commit=False,
             )
-            db.session.commit()
             flash('Документ зашифрован Fernet, подписан HMAC-SHA256 и помещён в защищённый архив.', 'success')
             return redirect(url_for('doc_archive'))
 
@@ -989,8 +980,8 @@ def profile():
         current_user.phone = clean_text(profile_form.phone.data)
         if profile_form.passport_snils.data is not None:
             current_user.passport_snils = clean_text(profile_form.passport_snils.data)
-        AuditLog.log_event(current_user.id, 'PROFILE_UPDATED', f"Обновление зашифрованных ПДн профиля {current_user.email}", client_ip(), client_ua(), commit=False)
         db.session.commit()
+        AuditLog.log_event(current_user.id, 'PROFILE_UPDATED', f"Обновление зашифрованных ПДн профиля {current_user.email}", client_ip(), client_ua())
         flash('Персональные данные обновлены и зашифрованы в БД.', 'success')
         return redirect(url_for('profile'))
 
@@ -1005,8 +996,8 @@ def profile():
                 UserSession.user_id == current_user.id,
                 UserSession.token != current_token,
             ).update({'is_active': False})
-        AuditLog.log_event(current_user.id, 'PASSWORD_CHANGED_SELF', f"Смена пароля пользователем {current_user.email}", client_ip(), client_ua(), commit=False)
         db.session.commit()
+        AuditLog.log_event(current_user.id, 'PASSWORD_CHANGED_SELF', f"Смена пароля пользователем {current_user.email}", client_ip(), client_ua())
         flash('Пароль успешно изменён! Прочие сессии отозваны.', 'success')
         return redirect(url_for('profile'))
 
@@ -1094,8 +1085,8 @@ def admin_logout_user(user_id):
     active = UserSession.query.filter_by(user_id=target.id, is_active=True).all()
     for s in active:
         s.is_active = False
-    AuditLog.log_event(current_user.id, 'ADMIN_LOGOUT_USER', f"Принудительный разлогин {target.email} (сессий: {len(active)})", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'ADMIN_LOGOUT_USER', f"Принудительный разлогин {target.email} (сессий: {len(active)})", client_ip(), client_ua())
 
     if target.id == current_user.id:
         logout_user()
@@ -1115,8 +1106,8 @@ def admin_revoke_session(session_id):
     if not current_user.can_logout_user(sess.user):
         abort(403)
     sess.is_active = False
-    AuditLog.log_event(current_user.id, 'SESSION_REVOKED', f"Отзыв сессии #{sess.id} пользователя {sess.user.email}", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'SESSION_REVOKED', f"Отзыв сессии #{sess.id} пользователя {sess.user.email}", client_ip(), client_ua())
 
     if sess.token == session.get('auth_token'):
         logout_user()
@@ -1144,8 +1135,8 @@ def admin_change_password(user_id):
 
     target.set_password(new_pwd)
     UserSession.query.filter_by(user_id=target.id).update({'is_active': False})
-    AuditLog.log_event(current_user.id, 'ADMIN_PASSWORD_RESET', f"Смена пароля пользователя {target.email}", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'ADMIN_PASSWORD_RESET', f"Смена пароля пользователя {target.email}", client_ip(), client_ua())
     flash(f'Пароль для {target.email} изменён, активные сессии сброшены.', 'success')
     return redirect(url_for('admin_panel'))
 
@@ -1179,8 +1170,8 @@ def admin_change_role(user_id):
                 bio='Специалист лазерной клиники «ЛюменМед».',
             )
         )
-    AuditLog.log_event(current_user.id, 'ROLE_CHANGED', f"Роль {target.email} изменена с {old_role} на {new_role}", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'ROLE_CHANGED', f"Роль {target.email} изменена с {old_role} на {new_role}", client_ip(), client_ua())
     flash(f'Роль {target.email} изменена с {old_role} на {new_role}.', 'success')
     return redirect(url_for('admin_panel'))
 
@@ -1197,8 +1188,8 @@ def admin_delete_user(user_id):
 
     email = target.email
     db.session.delete(target)
-    AuditLog.log_event(current_user.id, 'USER_DELETED', f"Удалена учётная запись {email}", client_ip(), client_ua(), commit=False)
     db.session.commit()
+    AuditLog.log_event(current_user.id, 'USER_DELETED', f"Удалена учётная запись {email}", client_ip(), client_ua())
     flash(f'Пользователь {email} удалён.', 'success')
     return redirect(url_for('admin_panel'))
 
