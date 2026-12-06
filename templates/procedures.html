@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Процедуры и цены — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Каталог лазерных процедур</h3>
+        <p class="text-muted mb-0">Базовые цены за 1 стандартную зону. Итоговый расчёт доступен в калькуляторе.</p>
+    </div>
+    <form method="GET" class="d-flex gap-2">
+        <select name="category" class="form-select">
+            <option value="">Все категории</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary" type="submit">Фильтр</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    {% for proc in procedures %}
+    <div class="col-md-6">
+        <div class="card card-lasermed p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="badge bg-info-subtle text-dark border">{{ proc.category }}</span>
+                <span class="fs-5 fw-bold text-primary">{{ "%.0f"|format(proc.base_price) }} ₽</span>
+            </div>
+            <h5 class="fw-bold">{{ proc.name }}</h5>
+            <p class="small text-muted mb-2">
+                <i class="bi bi-cpu"></i> Аппарат: {{ proc.laser_type }} •
+                <i class="bi bi-clock"></i> {{ proc.duration_min }} мин •
+                Анестезия: +{{ "%.0f"|format(proc.anesthesia_price) }} ₽
+            </p>
+            <p class="text-secondary small">{{ proc.description }}</p>
+            {% if proc.contraindications %}
+            <p class="small text-danger mb-3"><strong>Противопоказания:</strong> {{ proc.contraindications }}</p>
+            {% endif %}
+            <div class="mt-auto">
+                {% if current_user.is_authenticated and current_user.role in ('client', 'owner') %}
+                <a href="{{ url_for('book', procedure_id=proc.id) }}" class="btn btn-teal btn-sm">
+                    <i class="bi bi-calculator"></i> Рассчитать и записаться
+                </a>
+                {% elif not current_user.is_authenticated %}
+                <a href="{{ url_for('login') }}" class="btn btn-outline-primary btn-sm">Войдите для записи</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card card-lasermed p-3">
+    <h6 class="fw-bold mb-2">Коэффициенты анатомических зон</h6>
+    <div class="row g-2">
+        {% for z in zones %}
+        <div class="col-md-4 small">
+            <span class="badge bg-light text-dark border">×{{ z.price_multiplier }}</span> {{ z.name }}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

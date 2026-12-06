@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="hero-lasermed p-4 p-md-5 mb-4">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <span class="badge badge-security mb-2 px-3 py-2">
+                <i class="bi bi-shield-check"></i> 152-ФЗ • Fernet AES-128 • EXIF-очистка • HMAC-SHA256
+            </span>
+            <h1 class="display-6 fw-bold text-dark">Центр лазерной медицины «ЛюменМед»</h1>
+            <p class="lead text-secondary mb-4">
+                Точный расчёт стоимости лазерных процедур, защищённый клинический архив фотографий «до/после»
+                с динамическими водяными знаками и ролевой контроль доступа к медицинским документам.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('procedures') }}" class="btn btn-teal btn-lg">
+                    <i class="bi bi-grid"></i> Каталог процедур
+                </a>
+                {% if current_user.is_authenticated and current_user.role in ('client', 'owner') %}
+                <a href="{{ url_for('book') }}" class="btn btn-outline-dark btn-lg">
+                    <i class="bi bi-calculator"></i> Рассчитать стоимость и записаться
+                </a>
+                {% elif not current_user.is_authenticated %}
+                <a href="{{ url_for('login') }}" class="btn btn-outline-dark btn-lg">
+                    <i class="bi bi-box-arrow-in-right"></i> Войти в личный кабинет
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-4 mt-4 mt-lg-0">
+            <div class="card card-lasermed p-3">
+                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-lock text-teal"></i> Архитектура защиты ИС</h6>
+                <ul class="list-unstyled small text-muted mb-0">
+                    <li class="mb-1"><i class="bi bi-check2-circle text-success"></i> Графические ПДн зашифрованы на диске</li>
+                    <li class="mb-1"><i class="bi bi-check2-circle text-success"></i> Принудительное удаление EXIF/GPS</li>
+                    <li class="mb-1"><i class="bi bi-check2-circle text-success"></i> Разделение мед. тайн и фин. архивов</li>
+                    <li class="mb-1"><i class="bi bi-check2-circle text-success"></i> Серверный пересчёт цены при оплате</li>
+                    <li><i class="bi bi-check2-circle text-success"></i> Токены сессий 5 мин и аудит Hash Chaining</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h4 class="fw-bold mb-3">Популярные лазерные процедуры</h4>
+<div class="row g-3 mb-5">
+    {% for proc in procedures %}
+    <div class="col-md-4">
+        <div class="card card-lasermed h-100 p-3">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="badge bg-info-subtle text-dark border">{{ proc.category }}</span>
+                <span class="fw-bold text-primary">от {{ "%.0f"|format(proc.base_price) }} ₽</span>
+            </div>
+            <h6 class="fw-bold">{{ proc.name }}</h6>
+            <p class="small text-muted mb-2"><i class="bi bi-cpu"></i> {{ proc.laser_type }}</p>
+            <p class="small text-secondary flex-grow-1">{{ proc.description }}</p>
+            <a href="{{ url_for('book', procedure_id=proc.id) if current_user.is_authenticated else url_for('procedures') }}" class="btn btn-sm btn-outline-primary mt-2">
+                Рассчитать стоимость
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<h4 class="fw-bold mb-2">Обезличенное портфолио результатов «до/после»</h4>
+<p class="text-muted small mb-3">Опубликовано исключительно при наличии согласия пациента (без ФИО и EXIF, с водяным знаком).</p>
+<div class="row g-3 mb-5">
+    {% for pair in portfolio_pairs %}
+    <div class="col-md-4">
+        <div class="card card-lasermed p-3 h-100">
+            <h6 class="fw-semibold mb-2">{{ pair.public_caption or pair.title }}</h6>
+            <div class="row g-2">
+                <div class="col-6">
+                    <span class="badge bg-secondary mb-1">ДО</span>
+                    <img src="{{ url_for('serve_public_portfolio_photo', pair_id=pair.id, side='before') }}" class="photo-protected" alt="До процедуры">
+                </div>
+                <div class="col-6">
+                    <span class="badge bg-success mb-1">ПОСЛЕ</span>
+                    <img src="{{ url_for('serve_public_portfolio_photo', pair_id=pair.id, side='after') }}" class="photo-protected" alt="После процедуры">
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<h4 class="fw-bold mb-3">Врачи-лазеротерапевты центра</h4>
+<div class="row g-3">
+    {% for doc in doctors %}
+    <div class="col-md-3">
+        <div class="card card-lasermed p-3 h-100">
+            <h6 class="fw-bold mb-1">{{ doc.full_name }}</h6>
+            <p class="small text-primary mb-1">{{ doc.doctor_profile.specialty }}</p>
+            <p class="small text-muted mb-1"><i class="bi bi-award"></i> Стаж: {{ doc.doctor_profile.experience_years }} лет</p>
+            <p class="small text-secondary mb-0">{{ doc.doctor_profile.laser_equipment }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Архив документов — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <h3 class="fw-bold mb-1"><i class="bi bi-folder-lock text-primary"></i> Контролируемый архив документов</h3>
+    <p class="text-muted small mb-0">
+        Разделение прав (Separation of Duties): медицинские протоколы (врач + пациент, закрыты от админа),
+        финансовые договоры (админ + пациент, закрыты от врача), лицензии. Контроль целостности SHA-256 + HMAC-SHA256.
+    </p>
+</div>
+
+{% if current_user.role in ('worker', 'admin', 'owner') %}
+<div class="card card-lasermed p-4 mb-4">
+    <h5 class="fw-bold mb-3">Загрузить документ в защищённый архив</h5>
+    <form method="POST" enctype="multipart/form-data">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+            <div class="col-md-4">
+                {{ form.doc_category.label(class="form-label") }}
+                {{ form.doc_category(class="form-select") }}
+            </div>
+            <div class="col-md-4">
+                {{ form.appointment_id.label(class="form-label") }}
+                {{ form.appointment_id(class="form-select") }}
+            </div>
+            <div class="col-md-4">
+                {{ form.title.label(class="form-label") }}
+                {{ form.title(class="form-control", placeholder="Название документа") }}
+            </div>
+            <div class="col-md-8">
+                {{ form.file.label(class="form-label") }}
+                {{ form.file(class="form-control") }}
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                {{ form.submit(class="btn btn-teal w-100") }}
+            </div>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card card-lasermed p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Категория</th>
+                    <th>Название</th>
+                    <th>Пациент</th>
+                    <th>SHA-256 / HMAC</th>
+                    <th>Дата</th>
+                    <th>Скачать</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in documents %}
+                <tr>
+                    <td>#{{ d.id }}</td>
+                    <td>
+                        {% if d.doc_category == 'medical_protocol' %}
+                        <span class="badge bg-info text-dark">Мед. протокол / ИДС</span>
+                        {% elif d.doc_category == 'financial_contract' %}
+                        <span class="badge bg-warning text-dark">Договор / Акт</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Лицензия клиники</span>
+                        {% endif %}
+                    </td>
+                    <td class="fw-semibold">{{ d.title }}</td>
+                    <td>{{ d.patient.full_name if d.patient else 'Общий документ' }}</td>
+                    <td class="small">
+                        <code>{{ d.file_sha256[:12] }}...</code>
+                        {% if d.verify_integrity() %}
+                        <span class="badge bg-success">HMAC OK</span>
+                        {% else %}
+                        <span class="badge bg-danger">HMAC FAIL</span>
+                        {% endif %}
+                    </td>
+                    <td class="small">{{ d.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                    <td>
+                        <a href="{{ url_for('download_document', doc_id=d.id) }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download"></i> Расшифровать и скачать
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Доступных документов не найдено.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

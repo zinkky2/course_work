@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block title %}Калькулятор и запись — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card card-lasermed p-4">
+            <h4 class="fw-bold mb-2"><i class="bi bi-calculator text-primary"></i> Выбор процедур и расчёт стоимости</h4>
+            <p class="small text-muted mb-3">
+                Итоговая стоимость при оформлении и оплате строго пересчитывается на сервере по прейскуранту БД (Anti-Price Tampering).
+            </p>
+            <form method="POST" id="booking-form">
+                {{ form.hidden_tag() }}
+                <input type="hidden" name="client_calculated_price" id="client_calculated_price" value="">
+                <div class="mb-3">
+                    {{ form.procedure_id.label(class="form-label fw-semibold") }}
+                    {{ form.procedure_id(class="form-select", id="procedure_id") }}
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7">
+                        {{ form.zone_id.label(class="form-label fw-semibold") }}
+                        {{ form.zone_id(class="form-select", id="zone_id") }}
+                    </div>
+                    <div class="col-md-5">
+                        {{ form.zones_count.label(class="form-label fw-semibold") }}
+                        {{ form.zones_count(class="form-control", id="zones_count", min="1", max="10") }}
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        {{ form.sessions_count.label(class="form-label fw-semibold") }}
+                        {{ form.sessions_count(class="form-select", id="sessions_count") }}
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.doctor_id.label(class="form-label fw-semibold") }}
+                        {{ form.doctor_id(class="form-select") }}
+                    </div>
+                </div>
+                <div class="mb-3 form-check">
+                    {{ form.with_anesthesia(class="form-check-input", id="with_anesthesia") }}
+                    {{ form.with_anesthesia.label(class="form-check-label") }}
+                </div>
+                <div class="mb-4">
+                    {{ form.scheduled_at.label(class="form-label fw-semibold") }}
+                    {{ form.scheduled_at(class="form-control") }}
+                </div>
+                {{ form.submit(class="btn btn-teal btn-lg w-100") }}
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card card-lasermed p-4">
+            <h5 class="fw-bold mb-3">Предварительная смета</h5>
+            <div class="p-3 rounded bg-light border mb-3">
+                <div class="small text-muted">Расчётная стоимость курса:</div>
+                <div class="display-6 fw-bold text-primary" id="calc-price">— ₽</div>
+                <div class="small text-secondary mt-2" id="calc-meta">Выберите параметры процедуры</div>
+            </div>
+            <div class="alert alert-info small mb-0">
+                <i class="bi bi-shield-lock"></i> <strong>Защита от подмены цены и Race Condition:</strong>
+                даже при модификации скрытого поля в DevTools (F12) сервер пересчитает сумму по БД, а слот врача блокируется транзакцией <code>FOR UPDATE</code>.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const procEl = document.getElementById("procedure_id");
+    const zoneEl = document.getElementById("zone_id");
+    const zonesCntEl = document.getElementById("zones_count");
+    const sessEl = document.getElementById("sessions_count");
+    const anestEl = document.getElementById("with_anesthesia");
+    const priceEl = document.getElementById("calc-price");
+    const metaEl = document.getElementById("calc-meta");
+    const hiddenPriceEl = document.getElementById("client_calculated_price");
+
+    async function refreshPrice() {
+        const params = new URLSearchParams({
+            procedure_id: procEl.value,
+            zone_id: zoneEl.value,
+            zones_count: zonesCntEl.value || 1,
+            sessions_count: sessEl.value,
+            with_anesthesia: anestEl.checked ? "1" : "0"
+        });
+        try {
+            const resp = await fetch("{{ url_for('api_calculate_price') }}?" + params.toString());
+            if (!resp.ok) return;
+            const data = await resp.json();
+            priceEl.textContent = Number(data.total_price).toLocaleString("ru-RU", {minimumFractionDigits: 2}) + " ₽";
+            metaEl.textContent = "Аппарат: " + data.laser_type + " • Длительность визита: ~" + data.duration_min + " мин";
+            hiddenPriceEl.value = data.total_price;
+        } catch (e) {}
+    }
+
+    [procEl, zoneEl, zonesCntEl, sessEl, anestEl].forEach(el => {
+        el.addEventListener("change", refreshPrice);
+        el.addEventListener("input", refreshPrice);
+    });
+    refreshPrice();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Мои приёмы — ЛюменМед{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0"><i class="bi bi-calendar2-check text-primary"></i> Приёмы и процедуры (2026)</h3>
+    {% if current_user.role in ('client', 'owner') %}
+    <a href="{{ url_for('book') }}" class="btn btn-teal btn-sm">+ Новая запись</a>
+    {% endif %}
+</div>
+
+<div class="card card-lasermed p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Дата (2026)</th>
+                    <th>Процедура и зона</th>
+                    <th>Пациент</th>
+                    <th>Врач</th>
+                    <th>Стоимость</th>
+                    <th>Статус / Оплата</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in appointments %}
+                <tr>
+                    <td>#{{ a.id }}</td>
+                    <td>{{ a.scheduled_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ a.procedure.name }}</div>
+                        <small class="text-muted">{{ a.zone.name }} (зон: {{ a.zones_count }}, сеансов: {{ a.sessions_count }}{% if a.with_anesthesia %}, с анестезией{% endif %})</small>
+                    </td>
+                    <td>{{ a.patient.full_name }}</td>
+                    <td>{{ a.doctor.full_name }}</td>
+                    <td class="fw-bold">{{ "%.2f"|format(a.total_price) }} ₽</td>
+                    <td>
+                        <span class="badge {% if a.status == 'completed' %}bg-success{% elif a.status == 'cancelled' %}bg-secondary{% else %}bg-primary{% endif %}">
+                            {{ a.status }}
+                        </span>
+                        {% if a.payment and a.payment.status == 'paid' %}
+                        <span class="badge bg-info text-dark">Оплачено</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">Не оплачено</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if (a.patient_id == current_user.id or current_user.role == 'owner') and (not a.payment or a.payment.status != 'paid') %}
+                        <a href="{{ url_for('payment', appointment_id=a.id) }}" class="btn btn-sm btn-outline-success">Оплатить</a>
+                        {% endif %}
+                        {% if current_user.role in ('worker', 'owner') and a.status == 'scheduled' %}
+                        <form method="POST" action="{{ url_for('complete_appointment', appointment_id=a.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Завершить</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">Записей пока нет.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

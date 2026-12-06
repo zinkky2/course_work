@@ -1,0 +1,71 @@
+:root {
+    --lm-navy: #0f2942;
+    --lm-teal: #0d9488;
+    --lm-cyan: #0891b2;
+    --lm-bg: #f4f8fb;
+    --lm-surface: #ffffff;
+    --lm-border: #dbe7f0;
+}
+
+body {
+    background-color: var(--lm-bg);
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+.navbar-lasermed {
+    background: linear-gradient(135deg, var(--lm-navy) 0%, #134e6f 60%, var(--lm-teal) 100%);
+    box-shadow: 0 2px 12px rgba(15, 41, 66, 0.16);
+}
+
+.hero-lasermed {
+    background: linear-gradient(135deg, #ffffff 0%, #ecfeff 60%, #e0f2fe 100%);
+    border: 1px solid var(--lm-border);
+    border-radius: 1rem;
+}
+
+.card-lasermed {
+    border: 1px solid var(--lm-border);
+    border-radius: 0.85rem;
+    box-shadow: 0 4px 14px rgba(15, 41, 66, 0.05);
+    background: var(--lm-surface);
+}
+
+.btn-teal {
+    background-color: var(--lm-teal);
+    border-color: var(--lm-teal);
+    color: #fff;
+}
+
+.btn-teal:hover {
+    background-color: #0f766e;
+    border-color: #0f766e;
+    color: #fff;
+}
+
+.badge-security {
+    background-color: #e6fffa;
+    color: #0f766e;
+    border: 1px solid #99f6e4;
+}
+
+.photo-protected {
+    user-select: none;
+    -webkit-user-drag: none;
+    border-radius: 0.5rem;
+    border: 1px solid var(--lm-border);
+    max-height: 280px;
+    object-fit: cover;
+    width: 100%;
+}
+
+footer.footer-lasermed {
+    background-color: #ffffff;
+    border-top: 1px solid var(--lm-border);
+}
