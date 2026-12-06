@@ -10,7 +10,7 @@
 
 ## 1. Стек технологий
 - **Backend:** Python 3, Flask 3.1, Flask-SQLAlchemy, Flask-Login, Flask-WTF (CSRFProtect)
-- **База данных:** PostgreSQL (`lasermed_db`, 6800+ записей за 2026 год)
+- **База данных:** PostgreSQL (`lasermed_db`, 6800+ записей за 2026 год) с автоматическим резервным переключением на локальную SQLite (`instance/lasermed.db`), если PostgreSQL не запущен
 - **Криптография и обработка медиа:** `cryptography` (Fernet AES-128-CBC + HMAC-SHA256), `hashlib` / `hmac`, `Pillow` (валидация, очистка EXIF/GPS, динамические водяные знаки), `bleach` (Anti-XSS)
 - **Frontend:** Jinja2, Bootstrap 5.3, Bootstrap Icons
 
